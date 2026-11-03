@@ -130,7 +130,7 @@ export type AdminActivity = {
 };
 
 export const IS_HOSTED_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
-const API = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api").trim().replace(/\/+$/, "");
+const API = (import.meta.env.VITE_API_BASE_URL || "https://neuro-lab-djd0.onrender.com").trim().replace(/\/+$/, "");
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
   const data = await response.json().catch(() => ({}));
