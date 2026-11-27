@@ -2,7 +2,7 @@
 
 A local-first research prototype for brain MRI image classification and binary tumor-mask segmentation. It is not a clinical device and does not diagnose disease.
 
-Live: https://neuro-lab-1.onrender.com
+The app can run locally or as a single Render web service.
 
 ## Current state
 

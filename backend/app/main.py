@@ -3,7 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import APP_VERSION, CORS_ORIGINS, MAX_UPLOAD_BYTES, PROJECT_ROOT, SCRATCH_ROOT
 from .activity import activity_ledger
@@ -21,6 +23,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="BTDS Research Workstation API", version=APP_VERSION, lifespan=lifespan)
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(CORS_ORIGINS),
@@ -29,6 +32,9 @@ app.add_middleware(
 )
 @app.get("/")
 def root():
+    frontend_index = FRONTEND_DIST / "index.html"
+    if frontend_index.is_file():
+        return FileResponse(frontend_index)
     return {"message": "NEURO/LAB local research workstation API", "version": APP_VERSION, "docs": "/docs"}
 
 @app.get("/api/health", response_model=HealthResponse)
@@ -163,3 +169,18 @@ def report(payload: AnalysisReportRequest):
         content=body, media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="neurolab-patient-mri-summary.pdf"'},
     )
+
+
+class SPAStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            request_path = scope.get("path", "")
+            if exc.status_code != 404 or request_path.startswith(("/api/", "/assets/")):
+                raise
+            return await super().get_response("index.html", scope)
+
+
+if (FRONTEND_DIST / "index.html").is_file():
+    app.mount("/", SPAStaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
