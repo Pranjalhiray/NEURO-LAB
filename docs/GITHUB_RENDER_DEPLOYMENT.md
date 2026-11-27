@@ -11,13 +11,13 @@ This setup builds the React interface and serves it from the FastAPI web service
 
 ## Deploy
 
-1. Push the `codex/render-single-service` branch to the GitHub repository.
-2. In Render, choose **New → Blueprint** and connect the repository. Select the `codex/render-single-service` branch, then review the service defined in `render.yaml`.
+1. Push the deployment changes to the `main` branch of the GitHub repository.
+2. In Render, choose **New → Blueprint** and connect the repository. Select the `main` branch, then review the service defined in `render.yaml`.
 3. Enter a new `BTDS_ADMIN_USERNAME` and a unique, long `BTDS_ADMIN_PASSWORD` when Render requests the values. Do not reuse the local password.
 4. Create the Blueprint and wait for the Docker build and deploy to finish. Render builds the frontend, copies it into the API service, and starts FastAPI on Render's assigned port.
 5. Open the service URL. The React interface should load at `/`; the API health check is `/api/health`.
 
-The production frontend uses the same service origin and calls `/api` on that origin. No `VITE_API_BASE_URL` or cross-origin CORS setting is needed for this one-service setup. Render should use the branch named in `render.yaml` for subsequent auto-deploys.
+The production frontend uses the same service origin and calls `/api` on that origin. No `VITE_API_BASE_URL` or cross-origin CORS setting is needed for this one-service setup. Render should use `main` for subsequent auto-deploys.
 
 ## Existing split services
 

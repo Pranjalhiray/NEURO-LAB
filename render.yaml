@@ -3,7 +3,7 @@ services:
     name: neurolab-full
     runtime: docker
     plan: free
-    branch: codex/render-single-service
+    branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
