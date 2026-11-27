@@ -144,7 +144,7 @@ The frontend uses `/activity` and `/evaluation` paths. In the Static Site's **Re
 
 This guide's setup depends on the following configuration in this repository:
 
-- `frontend/src/api.ts` reads `VITE_API_BASE_URL`, adds the backend `/api` route prefix when it is omitted, and defaults to the local API during development.
+- `frontend/src/api.ts` reads `VITE_API_BASE_URL` and retains the local API URL as the development default.
 - `VITE_PUBLIC_DEMO=true` changes the UI's upload/privacy messages for a hosted build.
 - `BTDS_CORS_ORIGINS` configures the API's permitted browser origins.
 - `.env.example` contains a non-working placeholder, not a login password.

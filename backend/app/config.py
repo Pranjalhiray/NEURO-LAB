@@ -33,7 +33,7 @@ CORS_ORIGINS = tuple(
     origin.strip().rstrip("/")
     for origin in os.getenv(
         "BTDS_CORS_ORIGINS",
-        "https://neuro-lab-1.onrender.com",
+        "http://127.0.0.1:5173,http://localhost:5173",
     ).split(",")
     if origin.strip()
 )
