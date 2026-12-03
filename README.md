@@ -1,113 +1,55 @@
-# BTDS Research Workstation
+# NEURO/LAB — Brain MRI Research Workstation
 
-A local-first research prototype for brain MRI image classification and binary tumor-mask segmentation. It is not a clinical device and does not diagnose disease.
+NEURO/LAB is an educational research prototype for exploring how computer-vision models process 2D brain MRI images. It combines a scan viewer, separate image-classification and tumor-segmentation models, and an AI-assisted summary in one web application.
 
-The app can run locally or as a single Render web service.
+## What the project does
 
-## Current state
+The workbench accepts 2D JPG, PNG, TIFF, and BMP images. For each submitted scan, it can:
 
-- The React interface and FastAPI service are implemented.
-- The classification and segmentation pipelines are separate and load independent local model packages.
-- The patient session begins with name, date of birth, email, and contact number. Age is calculated from date of birth. The shared MRI workbench is available to patients and administrators.
-- The patient PDF includes the patient details, the model's suggested finding and type, where the image overlay appears, and the original and highlighted images.
-- Administrator sign-in unlocks both the shared MRI workbench and researcher/judge evaluation. Patient sessions can access only the MRI workbench.
-- Administrators also have an activity dashboard with in-memory sign-in and scan counts, model result summaries, mask/Grad-CAM status, and recent run details. It does not retain names, contact details, filenames, or uploaded images, and its counters reset when the API restarts.
-- The evaluation page shows held-out summary metrics and no per-case test list. Its API requires an administrator session.
-- BRISC 2025 v3 is indexed locally under `data\datasets\brisc2025`; the dataset remains excluded from Git.
-- The active classifier and segmenter packages are included in Git for the Render deployment. Archived checkpoints, training records, and evaluation reports remain excluded. Previous checkpoints were archived after decoded-pixel-identical images were found across train/validation and test.
-- The patient workflow accepts 2D JPG, PNG, TIFF, and BMP images. Administrators can preview NIfTI volumes locally; the trained models process 2D images only.
-- Patient details remain in browser memory for the session and are sent to the local API only when creating the requested PDF. The patient details form is not identity verification or a permanent account.
-- Evaluation metrics appear only after a held-out test-set evaluation has been run and saved. Administrators can rerun evaluation; **Export JSON** saves the recorded metrics.
+- Predict one of four image categories: glioma, meningioma, pituitary, or no tumor.
+- Produce a pixel-level segmentation mask and overlay for the displayed image.
+- Show a Grad-CAM visualization of image regions that influenced the classifier's output.
+- Compare the original image with model overlays, inspect the mask, and adjust the preview threshold.
+- Generate a downloadable PDF summary when requested.
 
-## Run it in VS Code on Windows
+The classifier and segmenter are independent models. A classification category does not confirm a tumor boundary, and a segmentation mask does not establish tumor type. The administrator interface also provides model status, activity summaries, and evaluation pages. Evaluation reruns require the local dataset and manifest, which are not included in the hosted deployment.
 
-1. In VS Code, choose **File → Open Folder…** and open `D:\BTS`.
-2. If prompted, select `D:\BTS\.venv\Scripts\python.exe` as the Python interpreter. The workspace setting already points to it.
-3. On a fresh checkout, copy `.env.example` to `.env` and replace the admin password with a long random password. This workspace already has a local admin password configured.
-4. Open the Command Palette with **Ctrl+Shift+P**, choose **Tasks: Run Task**, then run **BTDS API**.
-5. Repeat **Tasks: Run Task** and run **BTDS Web** in a second terminal.
-6. Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Use **Ctrl+C** in each task terminal to stop its server.
+## Technical stack
 
-You can also use two integrated PowerShell terminals. Open them with **Terminal → New Terminal** and run these commands from the project root:
+| Part | Technologies | Role |
+|---|---|---|
+| Web interface | React, TypeScript, Vite | Scan workbench, image overlays, patient and administrator views |
+| API | Python, FastAPI, Uvicorn | Image inspection and analysis endpoints, health status, admin actions, and PDF reports |
+| Image processing | Pillow, NumPy, NiBabel | 2D image handling and NIfTI inspection; the frontend also has a browser-side NIfTI volume preview |
+| Classifier | MobileNetV3-Small, PyTorch, torchvision | Predicts one of the four configured image categories |
+| Segmenter | Residual Attention U-Net, PyTorch | Predicts a binary region mask for a 2D image |
+| Deployment | Docker, Render | Builds the frontend and serves it with the API from one web service and one origin |
 
-API terminal:
+The production Docker build compiles the React frontend, installs the CPU PyTorch runtime, and packages the active classifier and segmenter. FastAPI serves the built frontend and handles requests under `/api`. Locally, Vite and FastAPI can run as separate development servers.
 
-   ~~~powershell
-   .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-   ~~~
+## How it can help
 
-Web terminal:
+NEURO/LAB provides a hands-on way for students, researchers, and developers to explore an end-to-end medical-image machine-learning workflow. It makes model outputs visible alongside the source scan, which can help users learn the difference between image classification, segmentation, and saliency visualizations. The project also demonstrates how to connect a browser interface, an inference API, model packages, status reporting, and downloadable summaries.
 
-   ~~~powershell
-   cd frontend
-   npm run dev
-   ~~~
+It is intended for education and experimentation, not for clinical review or patient care.
 
-For a fresh checkout, install dependencies once from the project root:
+## Models and data
 
-   ~~~powershell
-   py -3.14 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --upgrade pip
-   .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-   cd frontend
-   npm install
-   cd ..
-   ~~~
+The active models were developed using the BRISC 2025 v3 dataset. The classifier and segmenter packages used by the demo are included in this repository. The dataset, archived checkpoints, training records, and evaluation reports are not included.
 
-The first dependency install needs internet access. If the Python launcher does not offer Python 3.14, use a Python version with a matching Windows PyTorch wheel.
+The corrected dataset manifest groups decoded-pixel-identical images to reduce train/test leakage. The reported residual Attention U-Net result is 84.08% mean Dice on the project's held-out BRISC test split; this is an internal dataset result, not external clinical validation. BRISC does not provide patient identifiers, so patient-independent separation cannot be confirmed. See the [model card](docs/MODEL_CARD.md) and [local evaluation notes](docs/LOCAL_BASELINE_RESULTS.md) for details and limitations.
 
-After both development servers are running, choose **Patient** to enter name, date of birth, email, and contact number; age is calculated from date of birth. This patient form creates a local session and is not identity verification or a permanent account. Choose **Administrator** to sign in with the credentials in `.env`. Both roles have the same 2D MRI workbench controls for the original scan, mask overlay, mask-only view, Grad-CAM, comparison, opacity, and advanced mask threshold/region filtering. The patient result explains the model score as uncalibrated, describes the limits of Grad-CAM, and offers general brain-tumor cause and risk information from the National Cancer Institute; none of these outputs is a diagnosis or a personal cause assessment. Administrators additionally have model evaluation, NIfTI volume preview, and the **Activity & results** dashboard at [http://127.0.0.1:5173/activity](http://127.0.0.1:5173/activity). Patient sessions are local, unverified sessions. Evaluation may take a few minutes on CPU.
+## Privacy and limitations
 
-## Dataset and model training
+- This is not a medical device and has not been clinically validated. Do not use it to diagnose, rule out, or guide treatment for a brain tumor.
+- Classifier scores are uncalibrated model scores. Grad-CAM is an approximate visualization, not a tumor boundary or explanation of biological cause. Segmentation masks are experimental predictions, not measurements of tumor size or severity.
+- When using the hosted app, uploaded scans are sent to its API for analysis. Use only public, de-identified sample images; do not upload patient scans or personal information.
+- The app has no patient database or persistent case history. Admin sessions and activity counters are held in memory and reset when the service restarts.
+- The models process 2D images only. NIfTI viewing is a browser-side preview and does not run 3D inference.
 
-BRISC is the selected research dataset because it provides image labels, segmentation masks, and a published test split. Version 3 is available from [Mendeley Data](https://data.mendeley.com/datasets/c7dj4pwhcv/3) under CC BY 4.0. The extracted release is already present in this workspace at `data\datasets\brisc2025`; dataset files are excluded from Git. For another checkout, download and extract the release into that folder.
+## More information
 
-Create a manifest (the indexer does not download or copy images):
-
-~~~powershell
-python scripts\prepare_brisc_manifest.py --source data\datasets\brisc2025
-~~~
-
-The indexer reads BRISC's manifest when present, recognizes its published train/test split and filename labels, groups images with identical decoded RGB pixels (including files saved with different encodings), and carves validation data from the training portion only. For other class-folder datasets, it creates a deterministic 70/15/15 image split. It matches masks by class and image basename. Inspect the printed image, mask, and split counts before training; unmatched tumor images are omitted from segmentation training. No-tumor images without a mask are treated as negative examples.
-
-This workspace uses the official CUDA 13.0 PyTorch wheels with Python 3.14 and an NVIDIA GPU. To set up the same training environment in a fresh checkout, install PyTorch first, then the ML requirements:
-
-~~~powershell
-.\.venv\Scripts\Activate.ps1
-python -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
-python -m pip install -r backend\requirements-ml.txt
-~~~
-
-For a different GPU or CPU, choose a compatible build from the [official PyTorch selector](https://pytorch.org/get-started/locally/).
-
-Model weights and training records are local artifacts. To train a fresh model package, activate the environment and run these commands after preparing the manifest:
-
-~~~powershell
-cd D:\BTS
-.\.venv\Scripts\Activate.ps1
-python -m backend.training.train_classifier --epochs 10 --batch-size 16
-python -m backend.training.train_segmenter --epochs 20 --patience 5 --batch-size 16 --input-size 256 --workers 2 --output assets/models/segmenter-candidate
-python -m backend.training.evaluate --task classifier
-python -m backend.training.evaluate --task segmenter
-~~~
-
-The active segmenter is a residual Attention U-Net trained with paired geometric/intensity augmentation, a Dice/Tversky-weighted objective, validation-only threshold selection, and horizontal-flip test-time averaging. It scored 84.08% mean Dice on the held-out BRISC test split, up from 56.07% for the previous compact U-Net. Reduce the batch size if training runs out of GPU memory. The command above writes a new candidate package separately; review its validation history before installing it into `assets\models\segmenter`, restart the API, and then evaluate. Evaluation reads only the manifest's test split and writes an actual-results report under `assets\evaluations`. See [the local segmentation results](docs/LOCAL_BASELINE_RESULTS.md) for details and the test-set limitations.
-
-The corrected manifest keeps decoded-pixel-identical copies in one split. It contains 5,856 unique images: 4,134 train, 730 validation, and 992 test, with 4,659 matched tumor masks. A local audit found 91 exact decoded-image groups spanning the original test and train/validation partitions; the train/validation copies are now excluded. BRISC does not provide patient identifiers, so patient-independent separation and all near-duplicate leakage cannot be ruled out. Results apply only to this dataset split and cannot guarantee correct predictions on scans from another source, scanner, or patient.
-
-## Models and privacy
-
-Drop model.json and its named weights file into assets\models\classifier or assets\models\segmenter. Metadata must name the supported architecture, task, input size, and weights filename. See the model card before training or loading weights.
-
-2D image uploads are processed by the local API and are not kept after the request. Larger multipart uploads may briefly spool to data\scratch on D:. The interface does not maintain a case history. Patient details exist in browser memory until the session ends; when a patient summary is requested, the details are sent to the local API to generate that PDF. Administrator credentials are stored in the ignored local `.env` file; admin tokens expire after eight hours and are held only in API memory.
-
-Keep patient-identifiable information out of this prototype. It is not hardened, validated, or approved for clinical use.
-
-## Documentation
-
-- Research review: docs/RESEARCH_REVIEW.md
-- Local baseline results: docs/LOCAL_BASELINE_RESULTS.md
-- Model card and limitations: docs/MODEL_CARD.md
-- Cloud training notes: docs/CLOUD_TRAINING.md
-- GitHub and Render deployment guide: docs/GITHUB_RENDER_DEPLOYMENT.md
-- Storage inventory and cleanup: docs/STORAGE.md
+- [Model card and limitations](docs/MODEL_CARD.md)
+- [Research review](docs/RESEARCH_REVIEW.md)
+- [Render deployment](docs/GITHUB_RENDER_DEPLOYMENT.md)
+- [Dataset and evaluation notes](docs/LOCAL_BASELINE_RESULTS.md)
