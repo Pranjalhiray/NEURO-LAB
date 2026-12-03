@@ -2,6 +2,8 @@
 
 NEURO/LAB is an educational research prototype for exploring how computer-vision models process 2D brain MRI images. It combines a scan viewer, separate image-classification and tumor-segmentation models, and an AI-assisted summary in one web application.
 
+LIVE : https://neurolab-full.onrender.com
+
 ## What the project does
 
 The workbench accepts 2D JPG, PNG, TIFF, and BMP images. For each submitted scan, it can:
