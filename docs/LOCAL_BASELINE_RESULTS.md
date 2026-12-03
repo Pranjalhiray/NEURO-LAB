@@ -53,7 +53,7 @@ Segmentation scores are unweighted means over test images. Empty-mask cases scor
 - Test reports: `assets/evaluations/classifier.json` and `assets/evaluations/segmenter.json`
 - Prepared manifest: `data/manifests/brisc.csv`
 
-The dataset, weights, and evaluation outputs are local workspace artifacts and are excluded from Git. The committed source includes the code and instructions needed to recreate them after obtaining the dataset.
+The BRISC dataset and evaluation outputs remain local workspace artifacts and are excluded from Git. The active classifier and segmenter metadata and weights are committed separately under `assets/models/` for deployment; archived checkpoints remain excluded.
 
 ## Interpretation
 

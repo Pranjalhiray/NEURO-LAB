@@ -1,0 +1,24 @@
+{
+  "task": "classifier",
+  "name": "MobileNetV3-Small trained on local manifest",
+  "architecture": "mobilenet_v3_small",
+  "input_size": 224,
+  "weights_file": "model.pt",
+  "classes": [
+    "glioma",
+    "meningioma",
+    "no_tumor",
+    "pituitary"
+  ],
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "class_score_semantics": "uncalibrated_model_scores"
+}

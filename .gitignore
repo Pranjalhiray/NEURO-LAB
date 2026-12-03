@@ -22,3 +22,7 @@ notebooks/outputs/
 *.log
 .env
 .env.example
+!assets/models/classifier/model.json
+!assets/models/classifier/model.pt
+!assets/models/segmenter/model.json
+!assets/models/segmenter/model.pt

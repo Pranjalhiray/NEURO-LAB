@@ -6,7 +6,7 @@ This setup builds the React interface and serves it from the FastAPI web service
 
 - The Render service is public. Uploaded scans are sent to the service for analysis. Use only public, de-identified sample images; do not upload patient scans or personal information.
 - Admin credentials are set in Render's protected environment settings. Do not add them to Git or the Docker image.
-- Dataset files, trained model weights, and evaluation reports are excluded from Git and from the Docker build. The service can start without them, but the API will report missing models and cannot perform trained inference until model packages and a compatible runtime are provisioned separately.
+- The active classifier and segmenter metadata and weights are included in Git and copied into the Docker image. The Docker build installs the matching CPU-only PyTorch and torchvision versions. Dataset files, archived checkpoints, training records, and evaluation reports remain excluded.
 - This is a research demonstration, not a clinical system.
 
 ## Deploy
@@ -18,6 +18,8 @@ This setup builds the React interface and serves it from the FastAPI web service
 5. Open the service URL. The React interface should load at `/`; the API health check is `/api/health`.
 
 The production frontend uses the same service origin and calls `/api` on that origin. No `VITE_API_BASE_URL` or cross-origin CORS setting is needed for this one-service setup. Render should use `main` for subsequent auto-deploys.
+
+The Blueprint uses Render's Free plan. CPU inference can be slow, and large scans may exceed the plan's available memory; use reduced-size, de-identified sample scans for the demo. Free services also spin down when idle.
 
 ## Existing split services
 

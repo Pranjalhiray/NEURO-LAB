@@ -13,8 +13,8 @@ The app can run locally or as a single Render web service.
 - Administrator sign-in unlocks both the shared MRI workbench and researcher/judge evaluation. Patient sessions can access only the MRI workbench.
 - Administrators also have an activity dashboard with in-memory sign-in and scan counts, model result summaries, mask/Grad-CAM status, and recent run details. It does not retain names, contact details, filenames, or uploaded images, and its counters reset when the API restarts.
 - The evaluation page shows held-out summary metrics and no per-case test list. Its API requires an administrator session.
-- BRISC 2025 v3 is indexed locally under `data\datasets\brisc2025`; the dataset and model files are ignored by Git.
-- Model weights and evaluation reports are local workspace artifacts excluded from Git. Previous checkpoints were archived after decoded-pixel-identical images were found across train/validation and test; corrected checkpoints and fresh metrics are being generated from the cleaned manifest.
+- BRISC 2025 v3 is indexed locally under `data\datasets\brisc2025`; the dataset remains excluded from Git.
+- The active classifier and segmenter packages are included in Git for the Render deployment. Archived checkpoints, training records, and evaluation reports remain excluded. Previous checkpoints were archived after decoded-pixel-identical images were found across train/validation and test.
 - The patient workflow accepts 2D JPG, PNG, TIFF, and BMP images. Administrators can preview NIfTI volumes locally; the trained models process 2D images only.
 - Patient details remain in browser memory for the session and are sent to the local API only when creating the requested PDF. The patient details form is not identity verification or a permanent account.
 - Evaluation metrics appear only after a held-out test-set evaluation has been run and saved. Administrators can rerun evaluation; **Export JSON** saves the recorded metrics.
