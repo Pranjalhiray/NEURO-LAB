@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { AlertCircle, FolderOpen, Layers3, RotateCcw, Upload } from "lucide-react";
-import { IS_HOSTED_DEMO, type Analysis } from "./api";
+import { Upload } from "lucide-react";
+import { Reveal } from "./Landing";
+import { ZoomIn, ZoomOut, Maximize, Minimize, RotateCcw as Reset } from "lucide-react";
+import { type Analysis } from "./api";
 import { drawSlice, type Volume } from "./nifti";
 
 type Props = {
@@ -14,7 +16,7 @@ type Props = {
   patientMode?: boolean;
 };
 type Plane = "Axial" | "Coronal" | "Sagittal";
-type ViewMode = "original" | "segmentation" | "mask" | "heatmap" | "compare";
+type ViewMode = "reveal" | "contour" | "original" | "segmentation" | "mask" | "heatmap" | "compare";
 const planes: Plane[] = ["Axial", "Coronal", "Sagittal"];
 
 type DynamicMask = { maskUrl: string; overlayUrl: string; positivePixels: number; totalPixels: number; componentCount: number };
@@ -148,7 +150,7 @@ export function ScanViewer({ file, volume, result, busy, fileInput, onPick, onCl
   }, [result, segmentation, explanation]);
 
   useEffect(() => {
-    if (!segmentation?.probability_png_base64) { setDynamicMask(null); return; }
+    if (!segmentation?.probability_png_base64 || (maskThreshold === segmentation.threshold && !minComponentArea)) { setDynamicMask(null); return; }
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void renderThresholdMask(segmentation.probability_png_base64!, maskThreshold, minComponentArea)
@@ -156,7 +158,7 @@ export function ScanViewer({ file, volume, result, busy, fileInput, onPick, onCl
         .catch(() => { if (!cancelled) setDynamicMask(null); });
     }, 70);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [segmentation?.probability_png_base64, maskThreshold, minComponentArea]);
+  }, [segmentation?.probability_png_base64, segmentation?.threshold, maskThreshold, minComponentArea]);
 
   const changePlane = (next: Plane) => {
     setPlane(next);
@@ -165,72 +167,104 @@ export function ScanViewer({ file, volume, result, busy, fileInput, onPick, onCl
   const maskUrl = dynamicMask?.maskUrl ?? (segmentation ? `data:image/png;base64,${segmentation.mask_png_base64}` : null);
   const maskOverlayUrl = dynamicMask?.overlayUrl ?? (segmentation ? `data:image/png;base64,${segmentation.mask_overlay_png_base64 ?? segmentation.mask_png_base64}` : null);
   const heatmapUrl = explanation ? `data:image/png;base64,${explanation.heatmap_png_base64}` : null;
-  const showSegmentation = mode === "segmentation" || mode === "compare";
-  const showHeatmap = mode === "heatmap";
-
-  return (
-    <section className={"viewer-panel panel " + (patientMode ? "patient-viewer-panel" : "")}>
-      <div className="panel-heading viewer-heading">
-        <div className="heading-icon"><Layers3 size={18} /></div>
-        <div className="heading-copy"><div className="eyebrow">{patientMode ? "SCAN REVIEW" : "IMAGE REVIEW"}</div><h2>{patientMode ? "Your MRI image" : "MRI viewer"}</h2><p>{patientMode ? (file ? "The selected image is ready for review." : "Choose an image to get started.") : file ? file.name : "Load a scan to begin review"}</p></div>
-        <div className="viewer-actions">
-          {file && <button className="icon-button" onClick={onClear} title="Reset to original / clear scan" aria-label="Reset viewer"><RotateCcw size={16} /></button>}
-          <button className="icon-button" onClick={() => fileInput.current?.click()} title="Choose scan" aria-label="Choose scan"><FolderOpen size={16} /></button>
-        </div>
+  const [zoom,setZoom]=useState(1);
+  const [pan,setPan]=useState([0,0]);
+  const [brightness,setBrightness]=useState(100);
+  const [contrast,setContrast]=useState(100);
+  const [expanded,setExpanded]=useState(false);
+  const [contour,setContour]=useState("");
+  const [decodeError,setDecodeError]=useState(false);
+  const drag=useRef<number[]|null>(null);
+  const reset=()=>{setZoom(1);setPan([0,0]);setBrightness(100);setContrast(100)};
+  useEffect(()=>{
+    const close=(event:KeyboardEvent)=>{if(event.key==="Escape") setExpanded(false)};
+    window.addEventListener("keydown",close);
+    return ()=>window.removeEventListener("keydown",close);
+  },[]);
+  useEffect(()=>{
+    setContour("");
+    if (!maskUrl || mode!=="contour") return;
+    const img=new Image();
+    img.onload=()=>{
+      const el=document.createElement("canvas");
+      el.width=img.width; el.height=img.height;
+      const ctx=el.getContext("2d")!;
+      ctx.drawImage(img,0,0);
+      const input=ctx.getImageData(0,0,img.width,img.height).data;
+      const output=ctx.createImageData(img.width,img.height);
+      const stride=img.width*4;
+      for(let i=0;i<input.length;i+=4){
+        if(input[i] && (!input[i-4]||!input[i+4]||!input[i-stride]||!input[i+stride]||i%stride===0||i%stride===stride-4))
+          output.data.set([255,102,113,255],i);
+      }
+      ctx.putImageData(output,0,0);setContour(el.toDataURL());
+    };
+    img.src=maskUrl;
+    return ()=>{img.onload=null};
+  },[mode,maskUrl]);
+  const exportOverlay=async()=>{
+    if(!source||!maskOverlayUrl)return;
+    const base=new Image(), layer=new Image();
+    base.src=source;layer.src=maskOverlayUrl;
+    await Promise.all([base.decode(),layer.decode()]);
+    const el=document.createElement("canvas");el.width=base.width;el.height=base.height;
+    const ctx=el.getContext("2d")!;
+    ctx.drawImage(base,0,0);ctx.globalAlpha=opacity;ctx.drawImage(layer,0,0,el.width,el.height);
+    const link=document.createElement("a");link.download="research-overlay.png";link.href=el.toDataURL();link.click();
+  };
+  const overlay=mode==="contour"?contour:mode==="heatmap"?heatmapUrl:mode==="segmentation"?maskOverlayUrl:null;
+  const filter="brightness("+brightness+"%) contrast("+contrast+"%)";
+  const choices: [ViewMode,string][]=[["original","Original"],["segmentation","Overlay"],["contour","Contour"],["mask","Mask"],["heatmap","Grad-CAM"],["compare","Compare"],["reveal","Reveal"]];
+  return <section className={"viewport"+(expanded?" expanded":"")} aria-label="MRI viewer">
+    <input ref={fileInput} hidden type="file" accept={patientMode?".png,.jpg,.jpeg,.bmp,.tif,.tiff":".png,.jpg,.jpeg,.bmp,.tif,.tiff,.nii,.nii.gz"} onChange={e=>onPick(e.target.files?.[0])}/>
+    <div className="tools">
+      <b>{volume?"Volume preview":"MRI viewer"}</b>
+      <button title="Zoom out" aria-label="Zoom out" disabled={!file||zoom<=1||mode==="reveal"} onClick={()=>{setZoom(zoom-.25);setPan([0,0])}}><ZoomOut/></button>
+      <span>{mode==="reveal"?100:zoom*100}%</span>
+      <button title="Zoom in" aria-label="Zoom in" disabled={!file||zoom>=4||mode==="reveal"} onClick={()=>setZoom(zoom+.25)}><ZoomIn/></button>
+      <button title="Reset view" aria-label="Reset view" onClick={reset}><Reset/></button>
+      <button title="Toggle full screen" aria-label="Toggle full screen" aria-pressed={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize/>:<Maximize/>}</button>
+      {file && <button onClick={onClear}>{busy?"Cancel":"Clear"}</button>}
+    </div>
+    {!file?<button className="drop" onClick={()=>fileInput.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();onPick(e.dataTransfer.files[0])}}>
+      <Upload size={34}/><strong>Drop a brain MRI here</strong><span>Browse files on this device</span><small>Use a de-identified image</small>
+    </button>:<>
+      <div className="film" tabIndex={0} aria-label="Scan view. Zoom in and use arrow keys or drag to pan."
+        onKeyDown={e=>{if(zoom>1 && e.target===e.currentTarget && e.key.startsWith("Arrow")){e.preventDefault();setPan([pan[0]+(e.key==="ArrowLeft"?20:e.key==="ArrowRight"?-20:0),pan[1]+(e.key==="ArrowUp"?20:e.key==="ArrowDown"?-20:0)])}}}
+        style={{touchAction:zoom>1?"none":"auto",cursor:zoom>1?"grab":"auto"}}
+        onPointerDown={e=>{if(zoom<=1||mode==="reveal")return;drag.current=[e.clientX-pan[0],e.clientY-pan[1]];e.currentTarget.setPointerCapture(e.pointerId)}}
+        onLostPointerCapture={()=>drag.current=null}
+        onPointerMove={e=>{if(drag.current)setPan([e.clientX-drag.current[0],e.clientY-drag.current[1]])}}>
+        {mode==="reveal" && source && maskOverlayUrl ? <Reveal source={source} overlay={maskOverlayUrl} opacity={opacity}/> :
+        (mode==="compare"?[0,1]:[0]).map(i=><div className="pane" key={i}>
+          <div style={{transform:"translate("+pan[0]+"px,"+pan[1]+"px) scale("+zoom+")"}}>
+          {volume?<canvas ref={canvas} style={{filter}}/>:imageLike && source ? <>
+            <img draggable={false} alt={mode==="mask"?"Binary mask":"MRI image"} style={{filter:mode==="mask"?"none":filter}} src={mode==="mask"&&maskUrl?maskUrl:source} onError={()=>setDecodeError(true)} onLoad={()=>setDecodeError(false)}/>
+            {(i?maskOverlayUrl:overlay) && <img draggable={false} alt={mode==="heatmap"?"Class attribution":"Model region"} src={(i?maskOverlayUrl:overlay)!} style={{opacity:mode==="contour"?1:opacity}}/>}
+          </>:null}</div>
+          {mode==="compare" && <small>{i?"Overlay":"Original"}</small>}
+        </div>)}
+        {decodeError && !result && <span>Preview unavailable in this browser. Use PNG or JPG for local viewing.</span>}
+        {busy && <span role="status">Processing image…</span>}
       </div>
-      <input ref={fileInput} type="file" hidden accept={patientMode ? ".png,.jpg,.jpeg,.bmp,.tif,.tiff" : ".png,.jpg,.jpeg,.bmp,.tif,.tiff,.nii,.nii.gz"} onChange={(event) => onPick(event.target.files?.[0])} />
-
-      {!file ? (
-        <div className="dropzone" role="button" tabIndex={0} aria-label="Choose or drop an MRI scan" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInput.current?.click(); } }} onClick={() => fileInput.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onPick(event.dataTransfer.files[0]); }}>
-          <div className="upload-emblem"><Upload size={21} /></div><strong>{patientMode ? "Add a brain MRI image" : "Open a brain MRI scan"}</strong><span>Drop an image here or <u>browse this device</u></span><small>{patientMode ? "JPG · PNG · TIFF · BMP · up to 64 MB" : "JPG · PNG · TIFF · BMP · NIfTI · up to 64 MB"}</small>
+      {imageLike && <div className="modes">{choices.map(([id,name])=><button key={id} aria-pressed={mode===id} disabled={id==="heatmap"?!explanation:id!=="original"&&!segmentation} onClick={()=>{setMode(id);if(id==="reveal")reset()}}>{name}</button>)}</div>}
+      {volume && <div className="modes">{planes.map(item=><button key={item} aria-pressed={plane===item} onClick={()=>changePlane(item)}>{item}</button>)}<label>Slice {slice+1} / {maxSlice+1}<input type="range" min="0" max={maxSlice} value={slice} onChange={e=>setSlice(+e.target.value)}/></label></div>}
+      <div className="adjust">
+        {mode!=="reveal"&&mode!=="mask"&&<><label>Brightness {brightness}%<input type="range" min="20" max="220" value={brightness} onChange={e=>setBrightness(+e.target.value)}/></label>
+        <label>Contrast {contrast}%<input type="range" min="20" max="220" value={contrast} onChange={e=>setContrast(+e.target.value)}/></label></>}
+        {["segmentation","compare","reveal","heatmap"].includes(mode)&&<label>Opacity {Math.round(opacity*100)}%<input type="range" min="0" max="1" step=".01" value={opacity} onChange={e=>setOpacity(+e.target.value)}/></label>}
+      </div>
+      {mode==="heatmap"?<p>Grad-CAM · regions influencing classification, separate from the mask</p>:segmentation && mode!=="original" && <p><i className="mask-key"/>{mode==="mask"?"White pixels":"Coral region"} · binary segmentation {dynamicMask?"· adjusted preview":"· model threshold"}</p>}
+      {segmentation && <details><summary>Mask adjustments and export</summary>
+        <div className="adjust">
+          <label>Threshold {maskThreshold.toFixed(2)}<input type="range" min=".1" max=".9" step=".01" value={maskThreshold} onChange={e=>setMaskThreshold(+e.target.value)}/></label>
+          <label>Minimum region {minComponentArea} px<input type="range" min="0" max="1000" step="25" value={minComponentArea} onChange={e=>setMinComponentArea(+e.target.value)}/></label>
         </div>
-      ) : (
-        <div className={"scan-stage " + (volume ? "volume-stage" : "")}>
-          {imageLike && mode === "compare" && source && maskOverlayUrl ? <div className="compare-panes">
-            <div className="compare-pane"><span>Original scan</span><img src={source} alt="Original MRI scan for comparison" /></div>
-            <div className="compare-pane"><span>Predicted mask overlay</span><div className="compare-picture"><img src={source} alt="MRI scan under predicted tumor mask" /><img src={maskOverlayUrl} alt="Predicted tumor segmentation mask" style={{ opacity }} /></div></div>
-          </div> : imageLike && source ? <>
-            {mode === "mask" && maskUrl ? <img className="scan-image mask-only" src={maskUrl} alt="Binary predicted tumor mask only" /> : <>
-              <img className="scan-image" src={source} alt="Original MRI scan" />
-              {showSegmentation && maskOverlayUrl && <img className="image-layer mask-overlay" style={{ opacity }} src={maskOverlayUrl} alt="Predicted tumor mask overlay" />}
-              {showHeatmap && heatmapUrl && <img className="image-layer heatmap-overlay" style={{ opacity }} src={heatmapUrl} alt="Grad-CAM classification attribution heatmap" />}
-            </>}
-          </> : volume ? <canvas ref={canvas} className="volume-canvas" aria-label={plane + " slice preview"} /> : <div className="volume-error">Reading volume…</div>}
-          {volume && <div className="volume-hud"><span>{plane.toUpperCase()}</span><span>{String(slice + 1).padStart(3, "0")} / {String(maxSlice + 1).padStart(3, "0")}</span><span>LOCAL VOXEL PREVIEW</span></div>}
-          {imageLike && !patientMode && <div className="scan-hud"><span>2D INPUT</span><span>{file.name.split(".").pop()?.toUpperCase()}</span></div>}
-          {busy && <div className="viewer-loading"><span className="spinner" />{IS_HOSTED_DEMO ? "Running hosted research models…" : "Running local models…"}</div>}
-          {imageLike && result && !segmentation && <div className="viewer-unavailable"><AlertCircle size={15} /> Predicted segmentation mask unavailable</div>}
-        </div>
-      )}
-
-      {volume && <div className="slice-controls"><div className="plane-switch">{planes.map((item) => <button type="button" key={item} className={plane === item ? "selected" : ""} onClick={() => changePlane(item)}>{item}</button>)}</div><label><span>Slice <b>{slice + 1}</b> <i>/ {maxSlice + 1}</i></span><input type="range" min="0" max={maxSlice} value={Math.min(slice, maxSlice)} onChange={(event) => setSlice(Number(event.target.value))} /></label></div>}
-
-      {imageLike && <div className={"viewer-tools " + (patientMode ? "patient-viewer-tools" : "")}>
-        <div className="view-mode-tabs" role="group" aria-label="Scan display mode">
-          <button type="button" className={mode === "original" ? "selected" : ""} onClick={() => setMode("original")}>Original</button>
-          <button type="button" disabled={!segmentation} className={mode === "segmentation" ? "selected" : ""} onClick={() => setMode("segmentation")}>{patientMode ? "Highlighted area" : "Tumor overlay"}</button>
-          <button type="button" disabled={!segmentation} className={mode === "mask" ? "selected" : ""} onClick={() => setMode("mask")}>Mask only</button>
-          <button type="button" disabled={!explanation} className={mode === "heatmap" ? "selected" : ""} onClick={() => setMode("heatmap")}>Grad-CAM</button>
-          <button type="button" disabled={!segmentation} className={mode === "compare" ? "selected" : ""} onClick={() => setMode("compare")}>Compare</button>
-        </div>
-        {(mode === "segmentation" || mode === "heatmap" || mode === "compare") && <label className="opacity-control"><span>{mode === "heatmap" ? "Heatmap opacity" : "Overlay opacity"} <b>{Math.round(opacity * 100)}%</b></span><input type="range" min="0" max="1" step=".01" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} /></label>}
-        {segmentation?.probability_png_base64 && mode !== "original" && mode !== "heatmap" && <div className="advanced-segmentation-controls">
-          <div className="advanced-control-heading"><strong>Advanced mask preview</strong><span>{dynamicMask ? `${dynamicMask.componentCount} regions · ${(100 * dynamicMask.positivePixels / Math.max(1, dynamicMask.totalPixels)).toFixed(2)}% image coverage` : "Preparing mask…"}</span></div>
-          <label><span>Pixel-score threshold <b>{maskThreshold.toFixed(2)}</b></span><input type="range" min=".10" max=".90" step=".01" value={maskThreshold} onChange={(event) => setMaskThreshold(Number(event.target.value))} /></label>
-          <label><span>Remove regions smaller than <b>{minComponentArea} preview px</b></span><input type="range" min="0" max="1000" step="25" value={minComponentArea} onChange={(event) => setMinComponentArea(Number(event.target.value))} /></label>
-          <small>These sliders change only the displayed mask. They do not change the model score or confirm a finding.</small>
-        </div>}
-        <div className="overlay-legend">
-          {(mode === "segmentation" || mode === "compare") && <span><i className="legend-mask" /> Predicted tumor mask</span>}
-          {mode === "heatmap" && <span><i className="legend-heat" /> Grad-CAM · areas influencing the model score</span>}
-          {mode === "mask" && <span><i className="legend-mask" /> Predicted region mask · white is selected</span>}
-          {mode === "original" && <span>Showing the unannotated scan</span>}
-          {mode === "compare" && <span>Original scan beside the model mask overlay</span>}
-        </div>
-      </div>}
-
-      {volume && !patientMode && <div className="volume-note"><AlertCircle size={14} /> Volume preview stays in the browser. This project’s trained models support 2D images only.</div>}
-      {!patientMode && <div className="viewer-footer"><span><i className="status-dot-local" /> {file ? "LOCAL FILE" : "AWAITING INPUT"}</span><span>{file ? (volume ? volume.dims.slice(0, 3).join(" × ") + " voxels" : `${result?.scan.width ?? "—"} × ${result?.scan.height ?? "—"} px`) : "No file loaded"}</span></div>}
-    </section>
-  );
+        <p>Preview adjustments leave the reported measurements unchanged. Overlay export uses the preview and current opacity.</p>
+        <a className="download" download="model-mask.png" href={"data:image/png;base64,"+segmentation.mask_png_base64}>Save original mask</a>
+        <button onClick={exportOverlay}>Save overlay</button>
+        <button onClick={()=>{setMaskThreshold(segmentation.threshold);setMinComponentArea(0)}}>Restore mask</button>
+      </details>}
+    </>}
+  </section>;
 }

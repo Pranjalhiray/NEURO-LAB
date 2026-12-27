@@ -5,52 +5,78 @@ import os
 import secrets
 import time
 
+from threading import RLock
+from . import accounts
 from fastapi import Header, HTTPException
 
-ADMIN_SESSION_SECONDS = 8 * 60 * 60
-_sessions: dict[str, float] = {}
+ADMIN_SESSION_SECONDS = 30 * 60
+_sessions: dict[str, tuple[float, str, str, int]] = {}
+_lock = RLock()
+_last_step = -1
 
 
-def create_admin_session(username: str, password: str) -> str:
-    expected_username = os.getenv("BTDS_ADMIN_USERNAME", "")
-    expected_password = os.getenv("BTDS_ADMIN_PASSWORD", "")
-    if not expected_username or not expected_password or expected_password == "replace-with-a-long-random-password":
-        raise HTTPException(status_code=503, detail="Admin credentials are not configured. Set BTDS_ADMIN_USERNAME and BTDS_ADMIN_PASSWORD in the local .env file.")
-    if not hmac.compare_digest(username.encode("utf-8"), expected_username.encode("utf-8")):
-        raise HTTPException(status_code=401, detail="Username or password is incorrect.")
-    if not hmac.compare_digest(password.encode("utf-8"), expected_password.encode("utf-8")):
-        raise HTTPException(status_code=401, detail="Username or password is incorrect.")
-    now = time.time()
-    for key, expiry in list(_sessions.items()):
-        if expiry <= now:
-            _sessions.pop(key, None)
+def create_admin_session(username: str, password: str, code: str = "") -> str:
+    global _last_step
+    if accounts.enabled():
+        role, revision = accounts.authenticate(username, password, code)
+    else:
+        user = os.getenv("BTDS_ADMIN_USERNAME", "")
+        secret = os.getenv("BTDS_ADMIN_PASSWORD", "")
+        if not user or not secret or secret == "replace-with-a-long-random-password":
+            raise HTTPException(503, "Administrator access needs configuration.")
+        if not (hmac.compare_digest(username.encode(), user.encode()) &
+                hmac.compare_digest(password.encode(), secret.encode())):
+            raise HTTPException(401, "Check your credentials and authenticator code.")
+        factor = os.getenv("BTDS_ADMIN_TOTP_SECRET")
+        if factor is not None:
+            with _lock:
+                now = int(time.time())
+                if not accounts.verify_code(factor, code, now) or now//30 <= _last_step:
+                    raise HTTPException(401, "Check your credentials and authenticator code.")
+                _last_step = now//30
+        role, revision = "admin", 0
     token = secrets.token_urlsafe(32)
-    _sessions[hashlib.sha256(token.encode("ascii")).hexdigest()] = now + ADMIN_SESSION_SECONDS
+    with _lock:
+        active_admin_sessions_count()
+        _sessions[hashlib.sha256(token.encode()).hexdigest()] = (time.time()+ADMIN_SESSION_SECONDS, username, role, revision)
     return token
 
 
-def require_admin(authorization: str | None = Header(default=None)) -> str:
+def session(authorization):
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Administrator sign-in required.")
-    token = authorization[7:].strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="Administrator sign-in required.")
-    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    expiry = _sessions.get(digest)
-    if expiry is None or expiry <= time.time():
+        raise HTTPException(401, "Staff sign-in required.")
+    digest = hashlib.sha256(authorization[7:].strip().encode()).hexdigest()
+    with _lock:
+        entry = _sessions.get(digest)
+    if entry:
+        expiry, user, role, revision = entry
+        if expiry > time.time() and (not revision or accounts.current(user, revision)):
+            return user, role
+    with _lock:
         _sessions.pop(digest, None)
-        raise HTTPException(status_code=401, detail="Administrator session expired. Please sign in again.")
-    return os.getenv("BTDS_ADMIN_USERNAME", "admin")
+    raise HTTPException(401, "Session expired. Sign in again.")
+
+
+def require_staff(authorization: str | None = Header(default=None)) -> str:
+    return session(authorization)[0]
+
+
+def require_admin(authorization: str | None = Header(default=None)) -> str:
+    user, role = session(authorization)
+    if role != "admin":
+        raise HTTPException(403, "Administrator access required.")
+    return user
 
 
 def active_admin_sessions_count() -> int:
-    now = time.time()
-    for key, expiry in list(_sessions.items()):
-        if expiry <= now:
-            _sessions.pop(key, None)
-    return len(_sessions)
+    with _lock:
+        now = time.time()
+        for key, entry in list(_sessions.items()):
+            if entry[0] <= now:
+                _sessions.pop(key, None)
+        return sum(entry[2] == "admin" for entry in _sessions.values())
 
 
 def revoke_admin_session(token: str) -> None:
-    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    _sessions.pop(digest, None)
+    with _lock:
+        _sessions.pop(hashlib.sha256(token.encode()).hexdigest(), None)

@@ -9,7 +9,8 @@ RUN npm run build
 
 FROM python:3.12-slim-bookworm AS app
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV BTDS_HOSTED=true \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
@@ -24,4 +25,6 @@ COPY --from=frontend-build /src/frontend/dist/ /app/frontend/dist/
 COPY assets/models/classifier/model.json assets/models/classifier/model.pt /app/assets/models/classifier/
 COPY assets/models/segmenter/model.json assets/models/segmenter/model.pt /app/assets/models/segmenter/
 
+RUN mkdir -p /app/data/cache && chown -R 10001:10001 /app/data
+USER 10001:10001
 CMD ["sh", "-c", "exec uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]

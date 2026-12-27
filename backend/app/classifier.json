@@ -1,0 +1,86 @@
+{
+  "task": "classifier",
+  "model_name": "MobileNetV3-Small trained on local manifest",
+  "architecture": "mobilenet_v3_small",
+  "dataset": {
+    "id": "BRISC 2025 v3 (local manifest)",
+    "test_rows": 992
+  },
+  "split": "test",
+  "created_utc": "2026-10-20T20:19:23.038754+00:00",
+  "metrics": {
+    "accuracy": 0.9233870967741935,
+    "macro_precision": 0.9132860848730393,
+    "macro_recall": 0.9312576658041156,
+    "macro_f1": 0.9187873559677017,
+    "roc_auc_ovr_macro": 0.9862945510137607,
+    "averaging": "unweighted macro; ROC-AUC is one-vs-rest macro",
+    "per_class": {
+      "glioma": {
+        "precision": 0.9239543726235742,
+        "recall": 0.9604743083003953,
+        "f1": 0.9418604651162791,
+        "support": 253,
+        "roc_auc_ovr": 0.9928383083645778
+      },
+      "meningioma": {
+        "precision": 0.9601593625498008,
+        "recall": 0.8033333333333333,
+        "f1": 0.8747731397459165,
+        "support": 300,
+        "roc_auc_ovr": 0.9689932562620424
+      },
+      "no_tumor": {
+        "precision": 0.823170731707317,
+        "recall": 0.9712230215827338,
+        "f1": 0.8910891089108911,
+        "support": 139,
+        "roc_auc_ovr": 0.9861934602376715
+      },
+      "pituitary": {
+        "precision": 0.945859872611465,
+        "recall": 0.99,
+        "f1": 0.9674267100977199,
+        "support": 300,
+        "roc_auc_ovr": 0.9971531791907514
+      }
+    },
+    "confusion_matrix": [
+      [
+        243,
+        6,
+        0,
+        4
+      ],
+      [
+        17,
+        241,
+        29,
+        13
+      ],
+      [
+        1,
+        3,
+        135,
+        0
+      ],
+      [
+        2,
+        1,
+        0,
+        297
+      ]
+    ],
+    "class_order": [
+      "glioma",
+      "meningioma",
+      "no_tumor",
+      "pituitary"
+    ],
+    "sample_count": 992
+  },
+  "package_sha256": {
+    "model.pt": "384b4bcb5dbdfee31c3a26e9f86b5bdb0f167abcd58ceea061ba16939c602e79",
+    "model.json": "399f43c1f3cf31d92157bd63ce13f36d119cccc8d1433d8f9a2606a3cdd4e79b"
+  }
+}

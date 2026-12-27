@@ -1,0 +1,118 @@
+.entry,.patient-app,.ops{color:#143548;background:#f3f8f8}
+.entry{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:32px max(5vw,20px);background:radial-gradient(ellipse at top right,#d6f1eb,transparent 58%),#f3f8f8}
+.entry>*{width:min(1120px,100%);margin:0 auto}
+.entry header,.entry footer,.ops>div{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.entry header{padding-bottom:32px}
+.entry strong,.entry button,.privacy-line{display:inline-flex;gap:10px;align-items:center}
+.entry strong{letter-spacing:.095em;font-size:18px}
+.entry strong svg,.privacy-line svg{color:#10796d}
+.entry button{border:0;background:transparent;font-size:14px;font-weight:600;padding:12px 0}
+.entry button:hover{color:#087268;text-decoration:underline}
+.entry-card{display:grid;grid-template-columns:1.12fr 1fr;background:white;border-radius:26px;overflow:hidden;box-shadow:0 25px 65px #0d404314;border:1px solid #dce9e8}
+.entry-copy{padding:clamp(32px,5vw,72px);align-self:center}
+.kicker,.entry-art span{font:600 11px var(--mono);letter-spacing:.14em;color:#10766b}
+.entry h1{font-size:clamp(44px,4.6vw,68px);line-height:1.04;letter-spacing:-.055em;margin:20px 0}
+.entry h1 em{color:#08776d;font-style:normal}
+.entry p,.ops p{line-height:1.65;color:#496576;font-size:16px;margin:0 0 24px}
+.entry button.enter{padding:16px 24px;background:#106f67;color:white;border-radius:10px;justify-content:center;gap:24px;font-size:16px;box-shadow:0 6px 15px #006d6620}
+.entry button.enter:hover,.patient-run-button:enabled:hover{background:#075951;text-decoration:none}
+.privacy-line{display:flex;color:#436558;font-size:13px;margin-top:20px}
+.entry footer{padding-top:28px;color:#506876;font-size:13px}
+.entry-art{display:flex;flex-direction:column;justify-content:space-between;align-items:center;background:radial-gradient(circle,#16525b,#092935 75%);padding:28px;color:#7be2ce}
+.entry-art span{color:#a3d3cf;align-self:start;font-weight:400}
+.entry-art span:last-child{align-self:end;letter-spacing:.06em}
+.atlas{display:block;width:100%;max-width:440px}
+.entry form h1{font-size:40px}
+.entry form label{display:block;font-weight:600;margin:16px 0;font-size:14px}
+.entry form input{display:block;width:100%;border:1px solid #b5cace;border-radius:9px;padding:13px 44px 13px 12px;margin-top:7px}
+.secret{position:relative;display:block}
+.secret button{position:absolute;right:12px;top:2px}
+.entry form .access-error{color:#98371e;font-size:14px}
+.ops{padding:24px 0}
+.ops dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;margin:25px 0}
+.ops dl div{border:1px solid #d7e5e7;border-radius:15px;background:white;padding:20px}
+.ops dt{font-size:14px;color:#465e6d}
+.ops dd{font-size:32px;font-weight:600;color:#106f67;margin:8px 0 0}
+.patient-app .patient-page-wrap{max-width:1350px}
+.patient-app .panel{box-shadow:0 6px 24px #0d404309;border-radius:16px}
+.patient-app .patient-page-heading h1{color:#153948;letter-spacing:-.04em}
+.patient-app .patient-page-heading p,.patient-app .patient-result-heading p,.patient-app .heading-copy p,.patient-app .patient-privacy,.patient-app .patient-empty span,.patient-app .patient-consent,.patient-app .patient-location-card small{font-size:13px;line-height:1.55;color:#476171}
+.patient-app .patient-run-button{font-size:15px;min-height:48px}
+.patient-app button:disabled{opacity:.55}
+.patient-app .clear-image{width:auto;padding:0 10px;gap:6px;display:flex;align-items:center;font-size:13px}
+.patient-app .dropzone{border:2px dashed #96c4be;background:radial-gradient(ellipse,#fff,#eaf6f3);border-radius:14px;color:#164c51}
+.patient-app .dropzone:hover{border-color:#13746a}
+.patient-app .dropzone strong{font-size:20px}
+.patient-app .dropzone span,.patient-app .dropzone small{font-size:13px;color:#436374}
+.patient-app .view-mode-tabs,.patient-topbar-right,.patient-topbar{flex-wrap:wrap}
+.patient-app .patient-topbar{height:auto;min-height:72px;padding-block:12px;gap:12px}
+.patient-app .admin-nav{flex-wrap:wrap}
+.patient-app .admin-nav button,.patient-app .view-mode-tabs button{font-size:13px;min-height:36px}
+.patient-app .scan-stage .scan-image,.patient-app .scan-stage .image-layer{width:100%;height:100%;object-fit:contain}
+.print-scan{display:none}
+@media(max-width:760px){
+ .entry{justify-content:start;padding:22px 16px}
+ .entry header{padding-bottom:18px;gap:6px}
+ .entry header button{font-size:12px}
+ .entry strong{font-size:14px}
+ .entry-card{grid-template-columns:1fr}
+ .entry-copy{padding:28px 22px}
+ .entry-art{grid-row:1;height:160px;padding:4px}
+ .entry-art span{display:none}
+ .atlas{height:100%}
+ .entry button.enter{width:100%}
+ .entry footer{padding-top:18px;gap:8px}
+ .patient-app .viewer-heading{height:auto;flex-wrap:wrap;gap:8px}
+ .patient-app .patient-workbench{grid-template-columns:minmax(0,1fr)}
+ .patient-app .patient-topbar-right{gap:6px}
+}
+@media print{
+ .patient-app .patient-topbar,.patient-page-heading,.patient-safety-banner,.patient-page-footer,.viewer-panel,.patient-result-panel button,.patient-result-panel label,.patient-privacy,.patient-cause-info,.patient-error,.patient-explanation-card{display:none!important}
+ .patient-app,.patient-app .patient-page-wrap,.patient-app .workbench,.patient-app .analysis-column,.patient-app .patient-result-panel{display:block!important;background:white;max-width:none;width:100%;padding:0;margin:0;box-shadow:none;border:0;position:static}
+ .print-scan{display:grid;margin:12px auto;max-width:260px;background:#102431}
+ .print-scan img{grid-area:1/1;width:100%;max-height:240px;object-fit:contain}
+ .print-scan img+img{opacity:.46}
+ .patient-result-heading:before{content:"NEURO/LAB · Experimental MRI summary";font-weight:bold}
+ .patient-result-panel>div{break-inside:avoid}
+}
+
+.preferences,.samples,.samples>div:last-child,.preferences button,.samples button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.preferences{justify-content:flex-end;padding:10px 0}
+#root>.preferences{padding:12px 5vw;background:#f3f8f8}
+#root>.preferences+.entry{min-height:calc(100vh - 64px)}
+.preferences button,.samples button,.memory button{border:1px solid #bdd7d6;background:white;color:#155b58;border-radius:10px;padding:9px 13px;font-size:13px;font-weight:600}
+.samples,.memory{margin:18px 0;background:white;padding:20px;border:1px solid #d3e5e5;border-radius:16px;font-size:14px;color:#405c6c;line-height:1.6}
+.samples{justify-content:space-between}
+.samples h2,.memory h2{font-size:18px;margin:0 0 4px;color:#173c4b}
+.samples a{color:#126c65}
+.samples img{width:50px;height:50px;object-fit:contain;background:#06151b;border-radius:7px}
+.samples button{padding:6px 14px 6px 6px}
+.samples button:hover,.preferences button:hover{border-color:#15867d;background:#effbf7}
+.memory p{margin:6px 0}
+.memory label{font-weight:600}
+.memory progress{width:100%;accent-color:#087a70}
+@media(max-width:680px){.samples>div:last-child{display:grid;grid-template-columns:1fr 1fr;width:100%}.samples button{padding:5px;gap:6px}.samples img{width:40px;height:40px}}
+@media screen{
+.night{color-scheme:dark}
+.night body,.night .entry,.night #root>.preferences,.night .patient-app,.night .ops,.night .app-shell,.night .main{background:#0b1e29;color:#dfefee}
+.night :is(.entry-card,.entry input,.samples,.memory,.panel,.ops dl div,.patient-topbar,.evaluation-topbar,.preferences button,.samples button,.memory button,.admin-nav,.patient-finding-card,.patient-score-card,.patient-location-card,.patient-empty,.patient-age,.secondary-button,.icon-button,.dropzone,.view-mode-tabs button,.advanced-segmentation-controls,.evaluation-meta,.notice,.evaluation-card,.patient-result-note,.patient-safety-banner,.patient-cause-info,.data-table th,.data-table td,.evaluation-limits,.evaluation-detail,.evaluation-error,.patient-error,.access-error,.advanced-segmentation-controls label){background:#142f3b!important;color:#dfefee!important;border-color:#365664!important}
+.night #root :is(h1,h2,h3,p,small,dt,dd,strong,b,label,summary,span,footer,a,em,.privacy-line,.eyebrow,.patient-field-label,.kicker,.entry header button,.secret button,.admin-nav button,.metric-foot,.metric-pair,.large-metric,.patient-result-note,.evaluation-limits,.evaluation-detail,.evaluation-error,.patient-error,.patient-cause-info,.samples){color:#d5e8ec!important}
+.night #root :is(em,a,.kicker,dd,.eyebrow){color:#7fe2cc!important}
+.night #root button:is(.selected,.active){background:#116b63!important;color:white!important}
+.night #root .primary-button,.night #root button.enter{background:#087568;color:white}
+}
+@media print{.preferences,.memory,.samples{display:none!important}}
+
+.entry .access-modes,.account-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.entry .access-modes{background:#edf4f5;padding:4px;border-radius:12px}
+.entry .access-modes button{flex:1 0 auto;justify-content:center;gap:5px;padding:11px 6px;font-size:14px;color:#315369}
+.entry .access-modes button[aria-pressed=true],.account-tools button[aria-pressed=true]{background:#106f67;color:white;border-radius:9px}
+.entry form .enter{width:100%}
+.entry .guest-link{display:flex;margin:6px auto 0;color:#12695f}
+.entry .entry-copy{padding:clamp(24px,4vw,56px)}
+.entry .feature-list{color:white;text-align:center;font-size:23px}
+.entry .feature-list p{color:#c2e9e3;font-size:14px;margin:8px 0}
+.account-tools button:last-child{margin-left:auto;color:#a33426}
+.night .entry .access-modes,.night .entry .access-modes button,.night .entry .guest-link{background:#183e4b;color:white}
+@media(max-width:760px){.entry .entry-art{display:none}.entry .access-modes button{font-size:12px}.entry .entry-copy{padding:20px}}
+@media print{.account-tools{display:none}}

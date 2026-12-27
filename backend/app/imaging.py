@@ -24,11 +24,11 @@ def inspect_scan(filename: str, content: bytes) -> tuple[ScanInspection, Image.I
     ext = _extension(filename)
     if ext in IMAGE_EXTENSIONS:
         try:
-            with Image.open(io.BytesIO(content)) as image:
+            with Image.open(io.BytesIO(content), formats=("JPEG", "PNG", "BMP", "TIFF")) as image:
                 if getattr(image, "n_frames", 1) != 1:
                     raise ValueError("Multi-page image files are not supported.")
                 if image.width * image.height > MAX_IMAGE_PIXELS:
-                    raise ValueError("Image dimensions exceed the safe processing limit.")
+                    raise ValueError("Image is too large. Choose a smaller 2D sample (up to 4,096,000 pixels by default).")
                 image.load()
                 normalized = ImageOps.exif_transpose(image).convert("RGB")
                 return ScanInspection(

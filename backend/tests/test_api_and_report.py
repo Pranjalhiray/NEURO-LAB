@@ -23,7 +23,8 @@ from backend.app.schemas import PatientDetails
 async def post_upload(filename: str, content: bytes):
     async with api.app.router.lifespan_context(api.app):
         async with AsyncClient(transport=ASGITransport(app=api.app), base_url="http://test") as client:
-            return await client.post("/api/analyze", files={"file": (filename, content, "image/png")})
+            with patch.object(api, "require_staff", return_value="tester"):
+                return await client.post("/api/analyze", headers={"Authorization":"Bearer test"}, files={"file": (filename, content, "image/png")})
 
 
 class ApiReadinessTests(unittest.TestCase):

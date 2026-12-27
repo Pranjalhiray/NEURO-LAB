@@ -26,3 +26,5 @@ notebooks/outputs/
 !assets/models/classifier/model.pt
 !assets/models/segmenter/model.json
 !assets/models/segmenter/model.pt
+
+data/*.sqlite3*

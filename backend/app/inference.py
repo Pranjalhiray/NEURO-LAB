@@ -33,10 +33,7 @@ def _load_model(task: str):
         model = build_attention_unet() if architecture == "attention_unet" else build_compact_unet()
     else:
         raise RuntimeError(f"Unsupported {task} architecture: {architecture}")
-    try:
-        state = torch.load(info["_weights_path"], map_location="cpu", weights_only=True)
-    except TypeError:
-        state = torch.load(info["_weights_path"], map_location="cpu")
+    state = torch.load(info["_weights_path"], map_location="cpu", weights_only=True)
     if isinstance(state, dict) and "state_dict" in state:
         state = state["state_dict"]
     model.load_state_dict(state)
@@ -60,15 +57,16 @@ def _tensor(image: Image.Image, info: dict):
 
 def _png_base64(image: Image.Image) -> str:
     buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
+    image.save(buffer, format="PNG", compress_level=2)
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
 def _bbox(binary: np.ndarray) -> dict | None:
-    ys, xs = np.where(binary)
-    if not len(xs):
+    ys = np.flatnonzero(binary.any(axis=1))
+    if not len(ys):
         return None
-    return {"x_min": int(xs.min()), "y_min": int(ys.min()), "x_max": int(xs.max()), "y_max": int(ys.max())}
+    xs = np.flatnonzero(binary.any(axis=0))
+    return {"x_min": int(xs[0]), "y_min": int(ys[0]), "x_max": int(xs[-1]), "y_max": int(ys[-1])}
 
 
 def _gradcam(model, image_tensor, device, class_index: int, output_size: tuple[int, int]):
@@ -104,12 +102,18 @@ def _gradcam(model, image_tensor, device, class_index: int, output_size: tuple[i
 
 
 def _heatmap_png(cam: np.ndarray) -> Image.Image:
+    # Only the displayed heatmap needs color channels. Keep measurements at source size.
+    if max(cam.shape) > 1024:
+        preview = Image.fromarray(cam)
+        preview.thumbnail((1024, 1024), Image.Resampling.BILINEAR)
+        cam = np.asarray(preview)
     values = np.clip(cam, 0, 1)
     red = np.clip(1.5 - np.abs(4 * values - 3), 0, 1)
     green = np.clip(1.5 - np.abs(4 * values - 2), 0, 1)
     blue = np.clip(1.5 - np.abs(4 * values - 1), 0, 1)
     rgb = np.stack([red, green, blue], axis=-1)
-    alpha = np.where(values >= .16, 210, 0)[..., None]
+    # The viewer controls overlay opacity. Preserve the full range for visible pixels.
+    alpha = np.where(values >= .16, 255, 0)[..., None]
     rgba = np.concatenate([np.round(rgb * 255).astype(np.uint8), alpha.astype(np.uint8)], axis=-1)
     return Image.fromarray(rgba, mode="RGBA")
 
@@ -159,7 +163,7 @@ def analyze_image(image: Image.Image) -> dict:
                         "supporting_evidence": "Grad-CAM highlights broad image regions that influenced the selected class score. It is a coarse attribution map, not a tumor boundary, diagnosis, or explanation of biological cause.",
                     }
                 except Exception as exc:
-                    result["warnings"].append(f"classification explanation unavailable: {exc}")
+                    result["warnings"].append("Grad-CAM unavailable for this image.")
             else:
                 with torch.inference_mode():
                     from .models import predict_segmentation_probability
@@ -194,11 +198,11 @@ def analyze_image(image: Image.Image) -> dict:
                     "mask_semantics": "binary predicted tumor-region mask; pixel coverage is not a severity measure",
                 }
         except Exception as exc:
-            result["warnings"].append(f"{task}: inference failed: {exc}")
+            result["warnings"].append(f"{task}: analysis unavailable.")
 
     if result["explanation"] and result["segmentation"] and class_cam is not None:
         cam_region = class_cam >= .35
-        mask_region = np.asarray(Image.open(io.BytesIO(base64.b64decode(result["segmentation"]["mask_png_base64"]))).convert("L")) > 0
+        mask_region = mask_array
         intersection = int(np.logical_and(cam_region, mask_region).sum())
         union = int(np.logical_or(cam_region, mask_region).sum())
         result["explanation"]["segmentation_overlap_iou"] = intersection / union if union else 1.0

@@ -1,0 +1,47 @@
+{
+  "task": "segmenter",
+  "model_name": "Residual Attention U-Net trained on local BRISC 2D image/mask pairs",
+  "architecture": "attention_unet",
+  "dataset": {
+    "id": "BRISC 2025 v3 (local manifest)",
+    "test_rows": 992
+  },
+  "split": "test",
+  "created_utc": "2026-10-21T09:50:43.434833+00:00",
+  "metrics": {
+    "dice": 0.8407690508548248,
+    "iou": 0.7719351338674446,
+    "sample_count": 992,
+    "mask_resolution": [
+      256,
+      256
+    ],
+    "per_class": {
+      "glioma": {
+        "dice": 0.701960353599909,
+        "iou": 0.601387018756144,
+        "support": 253
+      },
+      "meningioma": {
+        "dice": 0.8798280085289603,
+        "iou": 0.8259282053539294,
+        "support": 300
+      },
+      "no_tumor": {
+        "dice": 0.9856115107913669,
+        "iou": 0.9856115107913669,
+        "support": 139
+      },
+      "pituitary": {
+        "dice": 0.8516617547617369,
+        "iou": 0.7627675848167393,
+        "support": 300
+      }
+    },
+    "empty_mask_convention": "Empty/empty cases score 1.0; an empty ground truth with a non-empty prediction scores 0.0."
+  },
+  "package_sha256": {
+    "model.pt": "d399edc961aa13d96de3890ca6a148438e7ce5175c778c6745deb4a84d274906",
+    "model.json": "ff0d157f33a777ac2bd945125442c0cb2b5e10299b5f5f53dae0462af5cb25ed"
+  }
+}

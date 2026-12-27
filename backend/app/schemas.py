@@ -82,11 +82,13 @@ class AnalysisReportRequest(BaseModel):
 
 
 class AdminLoginRequest(BaseModel):
+    code: str = Field(default="", pattern=r"^([0-9]{6})?$")
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=256)
 
 
 class AdminSessionResponse(BaseModel):
+    role: str = "admin"
     access_token: str
     token_type: str = "bearer"
     expires_in: int

@@ -27,8 +27,8 @@ _load_local_environment()
 ASSET_ROOT = Path(os.getenv("BTDS_ASSET_ROOT", PROJECT_ROOT / "assets")).resolve()
 MODEL_ROOT = ASSET_ROOT / "models"
 SCRATCH_ROOT = Path(os.getenv("BTDS_SCRATCH_ROOT", PROJECT_ROOT / "data" / "scratch")).resolve()
-MAX_UPLOAD_BYTES = int(os.getenv("BTDS_MAX_UPLOAD_BYTES", str(64 * 1024 * 1024)))
-MAX_IMAGE_PIXELS = int(os.getenv("BTDS_MAX_IMAGE_PIXELS", "40000000"))
+MAX_UPLOAD_BYTES = int(os.getenv("BTDS_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+MAX_IMAGE_PIXELS = int(os.getenv("BTDS_MAX_IMAGE_PIXELS", "4096000"))
 CORS_ORIGINS = tuple(
     origin.strip().rstrip("/")
     for origin in os.getenv(

@@ -59,12 +59,14 @@ export type Analysis = {
   source_png_base64: string | null;
   models: ModelStatus[];
   warnings: string[];
+  durationMs?: number;
   research_use_only: boolean;
 };
 
 export type EvaluationReport = {
   task: "classifier" | "segmenter" | string;
   model_name?: string;
+  package_sha256?: Record<string, string>;
   architecture?: string;
   split: string;
   dataset?: { id?: string; manifest?: string; test_rows?: number };
@@ -79,54 +81,20 @@ export type EvaluationSummary = {
   metrics?: Record<string, EvaluationReport> | null;
 };
 
-export type PatientDetails = {
-  name: string;
-  age: number;
-  email: string;
-  phone: string;
-  date_of_birth: string | null;
-};
-
-export type AdminSession = { access_token: string; expires_in: number };
-
-export type ActivityRecord = {
-  at: string;
-  kind: string;
-  role: string;
-  result_label?: string;
-  model_score_percent?: number | null;
-  class_scores_percent?: Record<string, number>;
-  score_margin_percent?: number | null;
-  score_semantics?: string | null;
-  input_type?: string | null;
-  width?: number | null;
-  height?: number | null;
-  slices?: number | null;
-  classification_model?: string | null;
-  segmentation_model?: string | null;
-  mask_generated?: boolean;
-  has_positive_mask?: boolean;
-  mask_coverage_percent?: number | null;
-  mask_bbox?: null | { x_min: number; y_min: number; x_max: number; y_max: number };
-  mask_threshold?: number | null;
-  gradcam_generated?: boolean;
-  gradcam_bbox?: null | { x_min: number; y_min: number; x_max: number; y_max: number };
-  gradcam_mask_overlap_iou?: number | null;
-  warning_count?: number;
-};
-
+export type AdminSession = { role: "admin" | "researcher"; access_token: string; expires_in: number };
 export type AdminActivity = {
+  audit: {at: string; staff: string | null; success: boolean}[];
+  database: boolean;
+  mfa: boolean;
   started_at: string;
-  patient_sessions_started: number;
-  active_patient_sessions: number;
-  admin_signins: number;
   active_admin_sessions: number;
-  scans_analyzed: number;
-  masks_with_positive_regions: number;
-  gradcam_maps_produced: number;
-  result_counts: Record<string, number>;
-  recent: ActivityRecord[];
-  retention_note: string;
+  admin_signins?: number;
+  failed_signins?: number;
+  scans_analyzed?: number;
+  processing_seconds?: number;
+  classification?: number;
+  segmentation?: number;
+  explanation?: number;
 };
 
 export const IS_HOSTED_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
@@ -135,7 +103,9 @@ const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD
   : "http://127.0.0.1:8000/api")).trim().replace(/\/+$/, "");
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => null);
+  if (!data) throw new Error(fallback);
+  if (response.status === 401 && response.url && !response.url.includes("/auth/admin/")) window.dispatchEvent(new Event("staff-expired"));
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : fallback);
   return data as T;
 }
@@ -146,10 +116,10 @@ export async function getHealth() {
   );
 }
 
-export async function loginAdmin(username: string, password: string) {
+export async function loginAdmin(username: string, password: string, code: string) {
   return readJson<AdminSession>(await fetch(API + "/auth/admin/login", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, code }),
   }), "Admin sign-in failed.");
 }
 
@@ -157,17 +127,6 @@ export async function logoutAdmin(token: string) {
   await readJson<{ ok: boolean }>(await fetch(API + "/auth/admin/logout", {
     method: "POST", headers: { Authorization: `Bearer ${token}` },
   }), "Could not end the administrator session.");
-}
-
-export async function startPatientActivitySession() {
-  return readJson<{ session_id: string }>(await fetch(API + "/activity/patient-session/start", { method: "POST" }), "Activity tracking is unavailable.");
-}
-
-export async function endPatientActivitySession(sessionId: string) {
-  await readJson<{ ok: boolean }>(await fetch(API + "/activity/patient-session/end", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId }),
-  }), "Could not close the patient activity session.");
 }
 
 export async function getAdminActivity(token: string) {
@@ -182,26 +141,14 @@ export async function runEvaluation(token: string) {
   return readJson<EvaluationSummary>(await fetch(API + "/evaluation/run", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "Could not rerun evaluation.");
 }
 
-export async function analyzeFile(file: File, patientSessionId?: string | null): Promise<Analysis> {
-  const data = new FormData();
-  data.append("file", file);
-  const headers = patientSessionId ? { "X-Patient-Session": patientSessionId } : undefined;
-  return readJson<Analysis>(await fetch(API + "/analyze", { method: "POST", body: data, headers }), "Could not process this scan.");
+export async function getAccess() {
+  return readJson<{restricted: boolean; accounts: boolean}>(await fetch(API + "/access"), "Access settings unavailable.");
 }
 
-export async function downloadReport(result: Analysis, patient: PatientDetails) {
-  const response = await fetch(API + "/reports/analysis", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ analysis: result, patient_details: patient }),
-  });
-  if (!response.ok) throw new Error("Could not create the report.");
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "neurolab-patient-mri-summary.pdf";
-  link.click();
-  URL.revokeObjectURL(url);
+export async function analyzeFile(file: File, signal: AbortSignal, token?: string | null): Promise<Analysis> {
+  const data = new FormData();
+  data.append("file", file, "sample." + file.name.split(".").pop());
+  return readJson<Analysis>(await fetch(API + "/analyze", { method: "POST", body: data, signal, headers: token ? { Authorization: "Bearer " + token } : {} }), "Could not process this scan.");
 }
 
 export function downloadEvaluation(records: EvaluationSummary) {
@@ -212,4 +159,13 @@ export function downloadEvaluation(records: EvaluationSummary) {
   link.download = "neurolab-held-out-evaluation.json";
   link.click();
   URL.revokeObjectURL(url);
+}
+
+export type Member = {username: string; token: string; expires_in: number};
+export async function userRequest<T>(route: string, body: object, token?: string) {
+  const response = await fetch(API + "/user/" + route, {
+    method: "POST", headers: {"Content-Type":"application/json", ...(token ? {Authorization: "Bearer " + token} : {})},
+    body: JSON.stringify(body),
+  });
+  return readJson<T>(response, "Account request failed. Check the details and try again.");
 }

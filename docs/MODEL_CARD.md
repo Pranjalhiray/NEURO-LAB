@@ -9,7 +9,7 @@ The application has two independent model slots:
 | Classification | MobileNetV3-Small | 2D RGB, resized to 224 × 224 | Four image-level scores: glioma, meningioma, no tumor, pituitary |
 | Segmentation | Residual Attention U-Net | 2D RGB, resized to 256 × 256 | One binary tumor-region mask |
 
-No weights ship with the repository. This workspace currently has local trained packages, excluded from source control. The front end and API show a missing/invalid status until a compatible model package is installed. A model package consists of model.json and the weights file named there. Training metadata and test evaluation reports are stored separately.
+The active classifier and segmenter packages ship with the repository. Archived checkpoints remain excluded. The front end and API show a missing/invalid status until a compatible model package is installed. A model package consists of model.json and the weights file named there. Training metadata and test evaluation reports are stored separately.
 
 ## Intended use
 
